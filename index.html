@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10101c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Offline Karaoke">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<title>Offline Karaoke</title>
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div><div class="eyebrow">YOUR PERSONAL VIDEOKE</div><h1>OFFLINE <span>KARAOKE</span></h1></div>
+    <div class="mic">♫</div>
+  </header>
+
+  <section class="hero">
+    <div class="hero-orb">♫</div>
+    <div class="hero-copy"><div class="eyebrow">SING ANYTIME</div><h2>Your songs.<br> Your stage.</h2><p>Your library stays on this device.</p></div>
+  </section>
+
+  <nav class="tabs" aria-label="Main navigation">
+    <button class="tab active" data-tab="library">Library</button>
+    <button class="tab" data-tab="player">Player</button>
+    <button class="tab" data-tab="favorites">Favorites</button>
+  </nav>
+
+  <main>
+    <section id="library" class="screen active">
+      <div class="section-head"><div><div class="eyebrow">YOUR COLLECTION</div><h2>Song Library</h2></div>
+        <button id="importBtn" class="primary small">＋ Import</button>
+      </div>
+      <input id="fileInput" type="file" accept="audio/*,video/*,.lrc" multiple hidden>
+      <label class="search"><span>⌕</span><input id="search" placeholder="Search song or artist"></label>
+      <div class="filters">
+        <button class="filter active" data-filter="all">All songs</button>
+        <button class="filter" data-filter="audio">Audio</button>
+        <button class="filter" data-filter="video">Video</button>
+      </div>
+      <div id="songList" class="song-list"></div>
+      <div id="emptyState" class="empty"><div class="empty-icon">♫</div><h3>Your stage is waiting</h3><p>Import karaoke audio or video files from the Files app to start building your offline library.</p><button class="primary" id="emptyImport">Import your first song</button></div>
+      <p class="hint">Tip: Import MP3, M4A, WAV or compatible video files. Add an LRC lyrics file with the same song name for timed lyrics support in a future update.</p>
+    </section>
+
+    <section id="player" class="screen">
+      <div class="eyebrow center">NOW PLAYING</div>
+      <div class="stage">
+        <div class="stage-glow"></div>
+        <div id="mediaHost" class="media-host"><div class="music-symbol">♫</div></div>
+      </div>
+      <div class="now-title"><h2 id="nowTitle">Choose a song</h2><p id="nowArtist">Select a track from your library</p></div>
+      <div class="lyrics-panel"><div class="eyebrow">LYRICS</div><p id="lyricsText">Your lyrics will appear here.</p><small>Timed lyrics can be added with an LRC file.</small></div>
+      <div class="controls">
+        <button id="stopBtn" class="control secondary" aria-label="Stop">■</button>
+        <button id="playBtn" class="control play" aria-label="Play or pause">▶</button>
+        <button id="backBtn" class="control secondary" aria-label="Back to library">☷</button>
+      </div>
+      <div id="playerStatus" class="status">Ready to sing</div>
+      <audio id="audio" playsinline></audio>
+      <video id="video" playsinline controls hidden></video>
+    </section>
+
+    <section id="favorites" class="screen">
+      <div class="eyebrow">YOUR SHORTLIST</div><h2>Favorites</h2>
+      <div id="favoriteList" class="song-list"></div>
+      <div id="favoriteEmpty" class="empty compact"><div class="empty-icon">♡</div><h3>No favorites yet</h3><p>Tap the heart on any song to save it here.</p></div>
+    </section>
+  </main>
+  <footer><span class="online-dot"></span> Designed for offline use <span id="storageLabel">· Stored on this device</span></footer>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+</body></html>
