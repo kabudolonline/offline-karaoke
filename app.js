@@ -9,7 +9,45 @@ function allSongs(){return new Promise((resolve,reject)=>{const r=tx().getAll();
 function saveSong(song){return new Promise((resolve,reject)=>{const r=tx("readwrite").put(song);r.onsuccess=resolve;r.onerror=()=>reject(r.error)})}
 function deleteSong(id){return new Promise((resolve,reject)=>{const r=tx("readwrite").delete(id);r.onsuccess=resolve;r.onerror=()=>reject(r.error)})}
 function safeTitle(name){return name.replace(/\.[^.]+$/,"").replace(/[_-]+/g," ").trim()}
-async function importFiles(files){let count=0;for(const file of files){if(file.name.toLowerCase().endsWith(".lrc")){toast("LRC import will be enabled with timed lyrics update.");continue}if(!(file.type.startsWith("audio/")||file.type.startsWith("video/"))){continue}const song={id:crypto.randomUUID(),title:safeTitle(file.name),artist:"Imported from Files",type:file.type.startsWith("video/")?"video":"audio",blob:file,favorite:false,added:Date.now()};await saveSong(song);count++}await render();toast(count?`${count} file(s) added to your offline library`:"No compatible audio or video files selected")}
+async function importFiles(files){
+  let count=0, lyricsCount=0;
+  for(const file of files){
+    const name=file.name.toLowerCase();
+
+    if(name.endsWith(".lrc")){
+      const base=safeTitle(file.name).toLowerCase();
+      const songs=await allSongs();
+      const match=songs.find(s=>s.title.toLowerCase()===base);
+
+      if(match){
+        match.lyrics=await file.text();
+        await saveSong(match);
+        lyricsCount++;
+      }
+      continue;
+    }
+
+    if(!(file.type.startsWith("audio/")||file.type.startsWith("video/"))) continue;
+
+    const song={
+      id:crypto.randomUUID(),
+      title:safeTitle(file.name),
+      artist:"Imported from Files",
+      type:file.type.startsWith("video/")?"video":"audio",
+      blob:file,
+      lyrics:"",
+      favorite:false,
+      added:Date.now()
+    };
+
+    await saveSong(song);
+    count++;
+  }
+
+  await render();
+
+  toast(`${count} song(s) added · ${lyricsCount} lyrics added`);
+}
 async function render(){const songs=await allSongs(),q=$("search").value.toLowerCase();let list=songs.filter(s=>(s.title+" "+s.artist).toLowerCase().includes(q));if(currentFilter!=="all")list=list.filter(s=>s.type===currentFilter);drawList($("songList"),list);const fav=songs.filter(s=>s.favorite);drawList($("favoriteList"),fav);$("emptyState").hidden=songs.length>0;$("favoriteEmpty").hidden=fav.length>0}
 function drawList(host,songs){host.innerHTML="";for(const s of songs){const row=document.createElement("div");row.className="song-row";const cover=document.createElement("div");cover.className="cover";cover.textContent=s.type==="video"?"▣":"♫";const meta=document.createElement("div");meta.className="song-meta";const title=document.createElement("strong");title.textContent=s.title;const artist=document.createElement("small");artist.textContent=(s.type==="video"?"VIDEO · ":"AUDIO · ")+s.artist;meta.append(title,artist);const actions=document.createElement("div");actions.className="row-actions";const fav=document.createElement("button");fav.className="icon-btn";fav.textContent=s.favorite?"♥":"♡";fav.setAttribute("aria-label","Toggle favorite");fav.onclick=async()=>{s.favorite=!s.favorite;await saveSong(s);render()};const play=document.createElement("button");play.className="play-mini";play.textContent="▶";play.onclick=()=>playSong(s);const del=document.createElement("button");del.className="icon-btn";del.textContent="⋯";del.title="Remove song";del.onclick=async()=>{if(confirm(`Remove ${s.title} from this device?`)){if(currentId===s.id)stopPlayback();await deleteSong(s.id);render()}};actions.append(fav,play,del);row.append(cover,meta,actions);host.append(row)}}
 function setTab(name){document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("active",s.id===name))}
