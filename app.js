@@ -11,6 +11,7 @@ function deleteSong(id){return new Promise((resolve,reject)=>{const r=tx("readwr
 function safeTitle(name){return name.replace(/\.[^.]+$/,"").replace(/[_-]+/g," ").trim()}
 async function importFiles(files){
   let count=0, lyricsCount=0;
+
   for(const file of files){
     const name=file.name.toLowerCase();
 
@@ -23,17 +24,26 @@ async function importFiles(files){
         match.lyrics=await file.text();
         await saveSong(match);
         lyricsCount++;
+      }else{
+        toast("Import the matching song first: "+base);
       }
       continue;
     }
 
-    if(!(file.type.startsWith("audio/")||file.type.startsWith("video/"))) continue;
+    const ext=name.split(".").pop();
+    const audioExt=["mp3","m4a","aac","wav","ogg","flac","aiff","caf"];
+    const videoExt=["mp4","mov","m4v","webm"];
+
+    const isAudio=audioExt.includes(ext);
+    const isVideo=videoExt.includes(ext);
+
+    if(!isAudio&&!isVideo) continue;
 
     const song={
       id:crypto.randomUUID(),
       title:safeTitle(file.name),
       artist:"Imported from Files",
-      type:file.type.startsWith("video/")?"video":"audio",
+      type:isVideo?"video":"audio",
       blob:file,
       lyrics:"",
       favorite:false,
@@ -45,7 +55,6 @@ async function importFiles(files){
   }
 
   await render();
-
   toast(`${count} song(s) added · ${lyricsCount} lyrics added`);
 }
 async function render(){const songs=await allSongs(),q=$("search").value.toLowerCase();let list=songs.filter(s=>(s.title+" "+s.artist).toLowerCase().includes(q));if(currentFilter!=="all")list=list.filter(s=>s.type===currentFilter);drawList($("songList"),list);const fav=songs.filter(s=>s.favorite);drawList($("favoriteList"),fav);$("emptyState").hidden=songs.length>0;$("favoriteEmpty").hidden=fav.length>0}
