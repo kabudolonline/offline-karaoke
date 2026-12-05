@@ -52,7 +52,65 @@ async function render(){const songs=await allSongs(),q=$("search").value.toLower
 function drawList(host,songs){host.innerHTML="";for(const s of songs){const row=document.createElement("div");row.className="song-row";const cover=document.createElement("div");cover.className="cover";cover.textContent=s.type==="video"?"▣":"♫";const meta=document.createElement("div");meta.className="song-meta";const title=document.createElement("strong");title.textContent=s.title;const artist=document.createElement("small");artist.textContent=(s.type==="video"?"VIDEO · ":"AUDIO · ")+s.artist;meta.append(title,artist);const actions=document.createElement("div");actions.className="row-actions";const fav=document.createElement("button");fav.className="icon-btn";fav.textContent=s.favorite?"♥":"♡";fav.setAttribute("aria-label","Toggle favorite");fav.onclick=async()=>{s.favorite=!s.favorite;await saveSong(s);render()};const play=document.createElement("button");play.className="play-mini";play.textContent="▶";play.onclick=()=>playSong(s);const del=document.createElement("button");del.className="icon-btn";del.textContent="⋯";del.title="Remove song";del.onclick=async()=>{if(confirm(`Remove ${s.title} from this device?`)){if(currentId===s.id)stopPlayback();await deleteSong(s.id);render()}};actions.append(fav,play,del);row.append(cover,meta,actions);host.append(row)}}
 function setTab(name){document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("active",s.id===name))}
 function stopPlayback(){audio.pause();video.pause();audio.removeAttribute("src");video.removeAttribute("src");audio.load();video.load();if(currentURL)URL.revokeObjectURL(currentURL);currentURL=null;currentId=null;$("mediaHost").innerHTML='<div class="music-symbol">♫</div>';$("nowTitle").textContent="Choose a song";$("nowArtist").textContent="Select a track from your library";$("playBtn").textContent="▶";$("playerStatus").textContent="Ready to sing"}
-function playSong(song){stopPlayback();currentId=song.id;currentURL=URL.createObjectURL(song.blob);$("nowTitle").textContent=song.title;$("nowArtist").textContent=song.artist;$("lyricsText").textContent="Lyrics file not added yet.";if(song.type==="video"){video.hidden=false;audio.hidden=true;video.src=currentURL;$("mediaHost").innerHTML="";$("mediaHost").append(video);video.play().catch(()=>toast("Tap play to start video"))}else{video.hidden=true;audio.hidden=false;audio.src=currentURL;audio.play().catch(()=>toast("Tap play to start audio"))}$("playBtn").textContent="Ⅱ";$("playerStatus").textContent="Playing from this device";setTab("player")}
+
+function playSong(song){
+  stopPlayback();
+  currentId=song.id;
+  currentURL=URL.createObjectURL(song.blob);
+
+  $("nowTitle").textContent=song.title;
+  $("nowArtist").textContent=song.artist;
+
+  const lines=(song.lyrics||"").split(/\r?\n/).map(line=>{
+    const match=line.match(/\[(\d{1,2}):(\d{2}(?:\.\d{1,3})?)\](.*)/);
+    if(!match)return null;
+    return {
+      time:parseInt(match[1])*60+parseFloat(match[2]),
+      text:match[3].trim()
+    };
+  }).filter(Boolean).sort((a,b)=>a.time-b.time);
+
+  function updateLyrics(){
+    const media=song.type==="video"?video:audio;
+    const time=media.currentTime;
+    let active=-1;
+
+    lines.forEach((line,i)=>{
+      if(time>=line.time)active=i;
+    });
+
+    if(active>=0){
+      $("lyricsText").textContent=lines.map((line,i)=>
+        i===active?"▶ "+line.text:line.text
+      ).join("\n");
+    }else{
+      $("lyricsText").textContent=lines.length?
+        lines.map(line=>line.text).join("\n"):
+        "Lyrics file not added yet.";
+    }
+  }
+
+  if(song.type==="video"){
+    video.hidden=false;
+    audio.hidden=true;
+    video.src=currentURL;
+    $("mediaHost").innerHTML="";
+    $("mediaHost").append(video);
+    video.ontimeupdate=updateLyrics;
+    video.play().catch(()=>toast("Tap play to start video"));
+  }else{
+    video.hidden=true;
+    audio.hidden=false;
+    audio.src=currentURL;
+    audio.ontimeupdate=updateLyrics;
+    audio.play().catch(()=>toast("Tap play to start audio"));
+  }
+
+  updateLyrics();
+  $("playBtn").textContent="Ⅱ";
+  $("playerStatus").textContent="Playing from this device";
+  setTab("player");
+}
 function togglePlay(){const media=currentId?((video.src&& !video.hidden)?video:audio):null;if(!media){toast("Choose a song from your library first");return}if(media.paused){media.play();$("playBtn").textContent="Ⅱ";$("playerStatus").textContent="Playing"}else{media.pause();$("playBtn").textContent="▶";$("playerStatus").textContent="Paused"}}
 $("importBtn").onclick=$("emptyImport").onclick=()=>$("fileInput").click();
 $("fileInput").onchange=async e=>{await importFiles([...e.target.files]);e.target.value=""};
