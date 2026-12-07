@@ -63,3 +63,32 @@
   .lyrics-line.active-lyric{font-size:18px}
   .lyric-icon{font-size:17px}
 }
+
+/* ORIGINAL AND MINUS ONE SWITCH */
+
+.version-switch{
+  display:flex;
+  justify-content:center;
+  gap:10px;
+  margin:15px auto;
+}
+
+.version-switch[hidden]{
+  display:none;
+}
+
+.version-btn{
+  border:1px solid #39304f;
+  background:#171725;
+  color:#aaa;
+  padding:11px 20px;
+  border-radius:12px;
+  font-size:13px;
+  font-weight:750;
+}
+
+.version-btn.active{
+  background:linear-gradient(120deg,#9b70ff,#7651d4);
+  border-color:#9b70ff;
+  color:white;
+}
