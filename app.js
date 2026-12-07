@@ -1,5 +1,6 @@
 const DB_NAME="offline-karaoke-db", DB_VERSION=1, STORE="songs";
 let db, currentId=null, currentURL=null, currentFilter="all";
+let currentSong=null, currentVersion="original";
 const $=id=>document.getElementById(id);
 const audio=$("audio"), video=$("video");
 function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2400)}
