@@ -62,6 +62,7 @@ function drawList(host,songs){host.innerHTML="";for(const s of songs){const row=
 function setTab(name){document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("active",s.id===name))}
 function stopPlayback(){audio.pause();video.pause();audio.removeAttribute("src");video.removeAttribute("src");audio.load();video.load();if(currentURL)URL.revokeObjectURL(currentURL);currentURL=null;currentId=null;$("mediaHost").innerHTML='<div class="music-symbol">♫</div>';$("nowTitle").textContent="Choose a song";$("nowArtist").textContent="Select a track from your library";$("playBtn").textContent="▶";$("playerStatus").textContent="Ready to sing"}
 
+
 function playSong(song){
   stopPlayback();
   currentId=song.id;
@@ -70,32 +71,76 @@ function playSong(song){
   $("nowTitle").textContent=song.title;
   $("nowArtist").textContent=song.artist;
 
+  const lyricsBox=$("lyricsText");
+
   const lines=(song.lyrics||"").split(/\r?\n/).map(line=>{
     const match=line.match(/\[(\d{1,2}):(\d{2}(?:\.\d{1,3})?)\](.*)/);
     if(!match)return null;
+
     return {
       time:parseInt(match[1])*60+parseFloat(match[2]),
       text:match[3].trim()
     };
   }).filter(Boolean).sort((a,b)=>a.time-b.time);
 
+  let active=-1;
+  const lineElements=[];
+
+  lyricsBox.replaceChildren();
+
+  if(lines.length){
+    lines.forEach(line=>{
+      const row=document.createElement("div");
+      row.className="lyrics-line";
+      row.textContent=line.text;
+
+      lyricsBox.appendChild(row);
+      lineElements.push(row);
+    });
+  }else{
+    lyricsBox.textContent="Lyrics file not added yet.";
+  }
+
   function updateLyrics(){
     const media=song.type==="video"?video:audio;
     const time=media.currentTime;
-    let active=-1;
+    let newActive=-1;
 
     lines.forEach((line,i)=>{
-      if(time>=line.time)active=i;
+      if(time>=line.time)newActive=i;
+    });
+
+    if(newActive===active)return;
+
+    active=newActive;
+
+    lineElements.forEach((row,i)=>{
+      row.classList.toggle("active-lyric",i===active);
+      row.replaceChildren();
+
+      if(i===active){
+        const mic=document.createElement("span");
+        mic.className="lyric-icon";
+        mic.textContent="🎤";
+
+        const text=document.createElement("span");
+        text.textContent=lines[i].text;
+
+        const notes=document.createElement("span");
+        notes.className="lyric-icon";
+        notes.textContent="🎵";
+
+        row.append(mic,text,notes);
+      }else{
+        row.textContent=lines[i].text;
+      }
     });
 
     if(active>=0){
-      $("lyricsText").textContent=lines.map((line,i)=>
-        i===active?"▶ "+line.text:line.text
-      ).join("\n");
-    }else{
-      $("lyricsText").textContent=lines.length?
-        lines.map(line=>line.text).join("\n"):
-        "Lyrics file not added yet.";
+      lineElements[active].scrollIntoView({
+        behavior:"smooth",
+        block:"center"
+      });
     }
   }
 
