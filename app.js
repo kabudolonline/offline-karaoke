@@ -10,7 +10,7 @@ function saveSong(song){return new Promise((resolve,reject)=>{const r=tx("readwr
 function deleteSong(id){return new Promise((resolve,reject)=>{const r=tx("readwrite").delete(id);r.onsuccess=resolve;r.onerror=()=>reject(r.error)})}
 function safeTitle(name){return name.replace(/\.[^.]+$/,"").replace(/[_-]+/g," ").trim()}
 async function importFiles(files){
-  let count=0, lyricsCount=0;
+  let count=0, lyricsCount=0, minusOneCount=0;
 
   for(const file of files){
     const name=file.name.toLowerCase();
@@ -39,12 +39,35 @@ async function importFiles(files){
 
     if(!isAudio&&!isVideo) continue;
 
+    const stem=file.name.replace(/\.[^.]+$/,"").trim();
+    const isMinusOne=isAudio && /\s*-1$/i.test(stem);
+    const title=safeTitle(
+      isMinusOne ? stem.replace(/\s*-1$/i,"") : file.name
+    );
+
+    if(isMinusOne){
+      const songs=await allSongs();
+      const match=songs.find(
+        s=>s.title.toLowerCase()===title.toLowerCase()
+      );
+
+      if(match){
+        match.minusOneBlob=file;
+        await saveSong(match);
+        minusOneCount++;
+      }else{
+        toast("Import original song first: "+title);
+      }
+      continue;
+    }
+
     const song={
       id:crypto.randomUUID(),
       title:safeTitle(file.name),
       artist:"Imported from Files",
       type:isVideo?"video":"audio",
       blob:file,
+      minusOneBlob:null,
       lyrics:"",
       favorite:false,
       added:Date.now()
@@ -55,115 +78,7 @@ async function importFiles(files){
   }
 
   await render();
-  toast(`${count} song(s) added · ${lyricsCount} lyrics added`);
-}
-async function render(){const songs=await allSongs(),q=$("search").value.toLowerCase();let list=songs.filter(s=>(s.title+" "+s.artist).toLowerCase().includes(q));if(currentFilter!=="all")list=list.filter(s=>s.type===currentFilter);drawList($("songList"),list);const fav=songs.filter(s=>s.favorite);drawList($("favoriteList"),fav);$("emptyState").hidden=songs.length>0;$("favoriteEmpty").hidden=fav.length>0}
-function drawList(host,songs){host.innerHTML="";for(const s of songs){const row=document.createElement("div");row.className="song-row";const cover=document.createElement("div");cover.className="cover";cover.textContent=s.type==="video"?"▣":"♫";const meta=document.createElement("div");meta.className="song-meta";const title=document.createElement("strong");title.textContent=s.title;const artist=document.createElement("small");artist.textContent=(s.type==="video"?"VIDEO · ":"AUDIO · ")+s.artist;meta.append(title,artist);const actions=document.createElement("div");actions.className="row-actions";const fav=document.createElement("button");fav.className="icon-btn";fav.textContent=s.favorite?"♥":"♡";fav.setAttribute("aria-label","Toggle favorite");fav.onclick=async()=>{s.favorite=!s.favorite;await saveSong(s);render()};const play=document.createElement("button");play.className="play-mini";play.textContent="▶";play.onclick=()=>playSong(s);const del=document.createElement("button");del.className="icon-btn";del.textContent="⋯";del.title="Remove song";del.onclick=async()=>{if(confirm(`Remove ${s.title} from this device?`)){if(currentId===s.id)stopPlayback();await deleteSong(s.id);render()}};actions.append(fav,play,del);row.append(cover,meta,actions);host.append(row)}}
-function setTab(name){document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("active",s.id===name))}
-function stopPlayback(){audio.pause();video.pause();audio.removeAttribute("src");video.removeAttribute("src");audio.load();video.load();if(currentURL)URL.revokeObjectURL(currentURL);currentURL=null;currentId=null;$("mediaHost").innerHTML='<div class="music-symbol">♫</div>';$("nowTitle").textContent="Choose a song";$("nowArtist").textContent="Select a track from your library";$("playBtn").textContent="▶";$("playerStatus").textContent="Ready to sing"}
-
-
-function playSong(song){
-  stopPlayback();
-  currentId=song.id;
-  currentURL=URL.createObjectURL(song.blob);
-
-  $("nowTitle").textContent=song.title;
-  $("nowArtist").textContent=song.artist;
-
-  const lyricsBox=$("lyricsText");
-
-  const lines=(song.lyrics||"").split(/\r?\n/).map(line=>{
-    const match=line.match(/\[(\d{1,2}):(\d{2}(?:\.\d{1,3})?)\](.*)/);
-    if(!match)return null;
-
-    return {
-      time:parseInt(match[1])*60+parseFloat(match[2]),
-      text:match[3].trim()
-    };
-  }).filter(Boolean).sort((a,b)=>a.time-b.time);
-
-  let active=-1;
-  const lineElements=[];
-
-  lyricsBox.replaceChildren();
-
-  if(lines.length){
-    lines.forEach(line=>{
-      const row=document.createElement("div");
-      row.className="lyrics-line";
-      row.textContent=line.text;
-
-      lyricsBox.appendChild(row);
-      lineElements.push(row);
-    });
-  }else{
-    lyricsBox.textContent="Lyrics file not added yet.";
-  }
-
-  function updateLyrics(){
-    const media=song.type==="video"?video:audio;
-    const time=media.currentTime;
-    let newActive=-1;
-
-    lines.forEach((line,i)=>{
-      if(time>=line.time)newActive=i;
-    });
-
-    if(newActive===active)return;
-
-    active=newActive;
-
-    lineElements.forEach((row,i)=>{
-      row.classList.toggle("active-lyric",i===active);
-      row.replaceChildren();
-
-      if(i===active){
-        const mic=document.createElement("span");
-        mic.className="lyric-icon";
-        mic.textContent="🎤";
-
-        const text=document.createElement("span");
-        text.textContent=lines[i].text;
-
-        const notes=document.createElement("span");
-        notes.className="lyric-icon";
-        notes.textContent="🎵";
-
-        row.append(mic,text,notes);
-      }else{
-        row.textContent=lines[i].text;
-      }
-    });
-
-    if(active>=0){
-      lineElements[active].scrollIntoView({
-        behavior:"smooth",
-        block:"center"
-      });
-    }
-  }
-
-  if(song.type==="video"){
-    video.hidden=false;
-    audio.hidden=true;
-    video.src=currentURL;
-    $("mediaHost").innerHTML="";
-    $("mediaHost").append(video);
-    video.ontimeupdate=updateLyrics;
-    video.play().catch(()=>toast("Tap play to start video"));
-  }else{
-    video.hidden=true;
-    audio.hidden=false;
-    audio.src=currentURL;
-    audio.ontimeupdate=updateLyrics;
-    audio.play().catch(()=>toast("Tap play to start audio"));
-  }
-
-  updateLyrics();
-  $("playBtn").textContent="Ⅱ";
-  $("playerStatus").textContent="Playing from this device";
-  setTab("player");
+  toast(`${count} song(s) added · ${minusOneCount} Minus One added · ${lyricsCount} lyrics added`);
 }
 function togglePlay(){const media=currentId?((video.src&& !video.hidden)?video:audio):null;if(!media){toast("Choose a song from your library first");return}if(media.paused){media.play();$("playBtn").textContent="Ⅱ";$("playerStatus").textContent="Playing"}else{media.pause();$("playBtn").textContent="▶";$("playerStatus").textContent="Paused"}}
 $("importBtn").onclick=$("emptyImport").onclick=()=>$("fileInput").click();
