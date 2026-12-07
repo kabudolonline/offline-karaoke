@@ -53,7 +53,20 @@
         <div class="stage-glow"></div>
         <div id="mediaHost" class="media-host"><div class="music-symbol">♫</div></div>
       </div>
-      <div class="now-title"><h2 id="nowTitle">Choose a song</h2><p id="nowArtist">Select a track from your library</p></div>
+      
+<div class="now-title">
+  <h2 id="nowTitle">Choose a song</h2>
+  <p id="nowArtist">Select a track from your library</p>
+</div>
+
+<div class="version-switch" id="versionSwitch" hidden>
+  <button type="button" class="version-btn active" id="originalBtn">
+    Original
+  </button>
+  <button type="button" class="version-btn" id="minusOneBtn">
+    Minus One (-1)
+  </button>
+</div>
       <div class="lyrics-panel"><div class="eyebrow">LYRICS</div><p id="lyricsText">Your lyrics will appear here.</p><small>Timed lyrics can be added with an LRC file.</small></div>
       <div class="controls">
         <button id="stopBtn" class="control secondary" aria-label="Stop">■</button>
